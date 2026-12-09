@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/notekey.svg" width="96" alt="notekey logo">
+</p>
+
 # notekey
 
 Minimalist, Keyboard-First (Vim modal), Zero-Bloat Rust TUI Markdown Editor & Typesetting Orchestrator.
