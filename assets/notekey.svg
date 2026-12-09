@@ -3,10 +3,12 @@
   <!-- Minimalist page / document outline -->
   <path d="M38 30h36l16 16v52a4 4 0 0 1-4 4H38a4 4 0 0 1-4-4V34a4 4 0 0 1 4-4z" fill="none" stroke="#e4e4e7" stroke-width="4" stroke-linejoin="round"/>
   <path d="M74 30v16h16" fill="none" stroke="#e4e4e7" stroke-width="4" stroke-linejoin="round"/>
-  <!-- Markdown / Vim cursor & text lines -->
-  <line x1="46" y1="58" x2="76" y2="58" stroke="#a1a1aa" stroke-width="4" stroke-linecap="round"/>
-  <line x1="46" y1="70" x2="82" y2="70" stroke="#a1a1aa" stroke-width="4" stroke-linecap="round"/>
-  <line x1="46" y1="82" x2="64" y2="82" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
+  <!-- Markdown # heading symbol -->
+  <text x="45" y="54" font-family="monospace, sans-serif" font-size="18" font-weight="bold" fill="#f59e0b">#</text>
+  <!-- Text lines & Vim cursor -->
+  <line x1="60" y1="48" x2="78" y2="48" stroke="#e4e4e7" stroke-width="4" stroke-linecap="round"/>
+  <line x1="46" y1="64" x2="82" y2="64" stroke="#a1a1aa" stroke-width="4" stroke-linecap="round"/>
+  <line x1="46" y1="78" x2="64" y2="78" stroke="#f59e0b" stroke-width="4" stroke-linecap="round"/>
   <!-- Vim block cursor -->
-  <rect x="68" y="76" width="8" height="12" rx="1.5" fill="#f59e0b"/>
+  <rect x="68" y="72" width="8" height="12" rx="1.5" fill="#f59e0b"/>
 </svg>
