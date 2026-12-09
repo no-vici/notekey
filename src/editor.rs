@@ -281,19 +281,21 @@ impl EditorState {
     }
 
     pub fn delete_to_end(&mut self) {
-        if let Some(line) = self.lines.get_mut(self.cursor_row) {
+        if self.cursor_row < self.lines.len() {
             self.push_undo();
-            let byte_idx = char_to_byte_idx(line, self.cursor_col);
-            line.truncate(byte_idx);
-            self.dirty = true;
+            if let Some(line) = self.lines.get_mut(self.cursor_row) {
+                let byte_idx = char_to_byte_idx(line, self.cursor_col);
+                line.truncate(byte_idx);
+                self.dirty = true;
+            }
         }
     }
 
     pub fn replace_char(&mut self, ch: char) {
-        if let Some(line) = self.lines.get_mut(self.cursor_row) {
-            let len = line.chars().count();
-            if self.cursor_col < len {
-                self.push_undo();
+        let len = self.lines.get(self.cursor_row).map(|l| l.chars().count()).unwrap_or(0);
+        if self.cursor_col < len {
+            self.push_undo();
+            if let Some(line) = self.lines.get_mut(self.cursor_row) {
                 let start = char_to_byte_idx(line, self.cursor_col);
                 let end = char_to_byte_idx(line, self.cursor_col + 1);
                 let mut buf = [0u8; 4];
@@ -403,19 +405,25 @@ impl EditorState {
     }
 
     pub fn indent_line(&mut self) {
-        if let Some(line) = self.lines.get_mut(self.cursor_row) {
+        if self.cursor_row < self.lines.len() {
             self.push_undo();
-            line.insert_str(0, "  ");
-            self.cursor_col += 2;
-            self.dirty = true;
+            if let Some(line) = self.lines.get_mut(self.cursor_row) {
+                line.insert_str(0, "  ");
+                self.cursor_col += 2;
+                self.dirty = true;
+            }
         }
     }
 
     pub fn outdent_line(&mut self) {
-        if let Some(line) = self.lines.get_mut(self.cursor_row) {
-            let spaces = line.chars().take(2).take_while(|&c| c == ' ').count();
-            if spaces > 0 {
-                self.push_undo();
+        let spaces = self
+            .lines
+            .get(self.cursor_row)
+            .map(|l| l.chars().take(2).take_while(|&c| c == ' ').count())
+            .unwrap_or(0);
+        if spaces > 0 {
+            self.push_undo();
+            if let Some(line) = self.lines.get_mut(self.cursor_row) {
                 line.drain(..spaces);
                 self.cursor_col = self.cursor_col.saturating_sub(spaces);
                 self.dirty = true;
