@@ -1,0 +1,233 @@
+\setuppapersize[A4]
+\setuplayout[
+  location=middle,
+  width=middle,
+  height=middle,
+  topspace=0.95cm,
+  bottomspace=1.5cm,
+  header=0.6cm,
+  headerdistance=1.0cm
+]
+
+\setupbodyfont[pagella, 11pt]
+\setuphead[section][style=\bfa]
+\setuphead[title][align=middle]
+\setupitemize[each][indentnext=no]
+
+\setupinteraction[
+  state=start,
+  title={Notekey Manual},
+  subtitle={Minimalist, Keyboard-First (Vim Modal) Rust TUI Markdown Editor \& Typesetting Orchestrator (Version 0.1.0)},
+  author={Notekey Contributors},
+  subject={User manual, beginner setup guide, and keyboard shortcut reference for Notekey},
+  keyword={Notekey, Rust, TUI, Markdown, Vim, SILE, ConTeXt, Pandoc, manual},
+]
+
+\placebookmarks[section,subsection]
+\setupinteractionscreen[option=bookmark]
+
+% Keycaps follow Foliokey/Sioyek's TikZ macro. Needs ConTeXt's TikZ module (PGF).
+\usemodule[tikz]
+\usetikzlibrary[backgrounds,calc]
+
+\def\keystroke#1{%
+  \starttikzpicture[baseline=(key.base), very thin, line cap=round, black, rounded corners=0pt]%
+    \node [draw, fill=white, fill opacity=1, rectangle, rounded corners=2pt, inner sep=1pt, minimum width=1.2em, font=\ss\tfx] (key) {#1\strut};
+    \startscope[on background layer]
+      \draw [rounded corners=1pt, fill=white] ($ (key.north west) + (-2pt, 2pt) $) rectangle ($ (key.south east) + (2pt, -2pt) $);
+      \fill [gray!60] ($ (key.south west) + (2pt, 0.1pt) $) -- ($ (key.south west) + (-1pt, -2pt) $)
+                  -- ($ (key.south east) + (1pt, -2pt) $)  -- ($ (key.south east) + (-2pt, 0.1pt) $) -- cycle;
+      \fill [gray!60] ($ (key.south east) + (-0.1pt, 2pt) $) -- ($ (key.south east) + (2pt, -1pt) $)
+                  -- ($ (key.north east) + (2pt, 1pt) $)    -- ($ (key.north east) + (-0.1pt, -2pt) $) -- cycle;
+    \stopscope
+    \draw ($ (key.north west) + (0.1pt, -2pt) $) -- ($ (key.north west) + (-2pt, 1pt) $);
+    \draw ($ (key.north west) + (2pt, -0.1pt) $) -- ($ (key.north west) + (-1pt, 2pt) $);
+    \draw ($ (key.north east) + (-0.1pt, -2pt) $) -- ($ (key.north east) + (2pt, 1pt) $);
+    \draw ($ (key.north east) + (-2pt, -0.1pt) $) -- ($ (key.north east) + (1pt, 2pt) $);
+    \draw ($ (key.south west) + (0.1pt, 2pt) $) -- ($ (key.south west) + (-2pt, -1pt) $);
+    \draw ($ (key.south west) + (2pt, 0.1pt) $) -- ($ (key.south west) + (-1pt, -2pt) $);
+    \draw ($ (key.south east) + (-0.1pt, 2pt) $) -- ($ (key.south east) + (2pt, -1pt) $);
+    \draw ($ (key.south east) + (-2pt, 0.1pt) $) -- ($ (key.south east) + (-1pt, -2pt) $);
+  \stoptikzpicture%
+}
+
+\def\pagenum#1{%
+  \keystroke{#1}%
+}
+\setuppagenumbering[state=start, location={header,middle}, command=\pagenum]
+
+\startluacode
+  interfaces.definecommand("keycombo", {
+    arguments = { { "content", "string" } },
+    macro = function(spec)
+      local first = true
+      for part in string.gmatch(spec, "[^+]+") do
+        if part ~= "" then
+          if not first then context("+") end
+          context("\\keystroke{") context(part) context("}")
+          first = false
+        end
+      end
+    end,
+  })
+\stopluacode
+
+\starttext
+
+\startalignment[middle]
+  \title{Notekey Manual}
+
+  \blank[small]
+
+  \it{Minimalist, Keyboard-First (Vim Modal) Rust TUI Markdown Editor \& Typesetting Orchestrator.\\
+  Version 0.1.0}
+\stopalignment
+
+\blank[big]
+
+Notekey is a minimal Rust terminal Markdown/Djot editor and typesetting
+orchestrator. It separates plain-text writing from high-quality typesetting
+by delegating PDF and EPUB3 compilation to SILE (\type{resilient.book}),
+ConTeXt, and Pandoc in background threads—keeping the TUI responsive at all
+times. It integrates with \type{dirkey} (file manager), \type{clipkey}
+(clipboard), and \type{foliokey} (PDF reader).
+
+Keycaps follow the Foliokey/Sioyek convention: \keystroke{j} means one key
+press, while \keycombo{Ctrl+w} means holding \keystroke{Ctrl} and pressing
+\keystroke{w}.
+
+\section{Beginner's Guide: Zero to Published Book}
+
+If you are new to \type{notekey}, follow these 5 steps to go from zero to a
+print-ready PDF or EPUB3 book:
+
+\subsection{1. Install External Tools}
+\startitemize
+  \item Install \type{sile}, \type{pandoc}, \type{pdftk} (for cover merging and PDF metadata), and \type{foliokey} (default PDF viewer, overridable via \type{NOTEKEY_PDF_VIEWER}).
+  \item Install \type{resilient.sile} for SILE: \type{luarocks --lua-version $(sile -q <<< SILE.lua_version) install resilient.sile}.
+  \item Install recommended fonts: \type{Gentium Book Plus}, \type{Libertinus Serif}, and \type{JetBrainsMono Nerd Font}.
+\stopitemize
+
+\subsection{2. Copy Default Templates}
+\startitemize
+  \item Run \type{mkdir -p ~/.config/notekey/templates && cp templates/* ~/.config/notekey/templates/}.
+  \item You can also place custom templates inside any project's \type{templates/} folder—Notekey automatically prefers project-local templates over the global defaults.
+\stopitemize
+
+\subsection{3. Initialize a Book Project}
+\startitemize
+  \item Run \type{notekey init-book my-book --title "My Book" --author "Your Name"}.
+  \item This creates \type{book.md} (metadata), \type{chapters/} (\type{01_...}, \type{02_...}), \type{graphics/} (place \type{front_cover.pdf}, \type{front_cover.png}, \type{qr_code.pdf} here), \type{templates/}, and \type{dist/}.
+\stopitemize
+
+\subsection{4. Write Daily in the TUI}
+\startitemize
+  \item Launch \type{notekey my-book}.
+  \item Press \keystroke{n} to create a new note, or \keystroke{/} (\keycombo{Space+f}) to fuzzy-find any file.
+  \item Press \keystroke{i} for quick inline edits (\keystroke{Esc} to return, \keycombo{Ctrl+w} to save), or \keystroke{e} to edit in \type{$EDITOR} (Neovim/Helix).
+\stopitemize
+
+\subsection{5. Publish in the Background}
+\startitemize
+  \item Press \keycombo{Space+e+b} from any chapter to merge all chapters in natural order, run 2-pass SILE, attach covers, and open the final PDF in \type{foliokey}.
+  \item Press \keycombo{Space+e+e} to export an EPUB3 book, or \keycombo{Space+o} anytime to reopen the latest exported file.
+\stopitemize
+
+\section{Command-Line Interface}
+
+\startitemize
+  \item \type{notekey [path]} — Launch the TUI in the specified directory (defaults to the current directory).
+  \item \type{notekey init-book <name> [--title "Title"] [--author "Author"]} — Scaffold a multi-chapter book project.
+  \item \type{notekey export <file|dir> [--engine sile|context] [--format pdf|epub] [--out <dir>] [--templates <dir>] [--open]} — Export a single file or an entire book directory (outputs to \type{./dist} by default).
+\stopitemize
+
+\section{TUI Layout}
+
+The interface is divided into three areas:
+\startitemize
+  \item \bold{File Tree (Left):} Lists \type{.md}, \type{.dj}, and \type{.markdown} files sorted in natural order.
+  \item \bold{Editor (Right):} Displays the active file with line numbers, scrolling, and a dirty indicator (\type{[+]}).
+  \item \bold{Status Bar (Bottom):} Shows the current Vim mode (\type{NORMAL}, \type{INSERT}, \type{LEADER}, \type{FUZZY}) and background export status.
+\stopitemize
+
+\section{Keyboard Shortcuts}
+
+\subsection{Normal Mode}
+
+\startitemize
+  \item \keystroke{j} / \keystroke{Down}, \keystroke{k} / \keystroke{Up} — Move cursor down/up in the File Tree or Editor.
+  \item \keystroke{h} / \keystroke{Left}, \keystroke{l} / \keystroke{Right} — Move cursor left/right, or open file from File Tree.
+  \item \keycombo{Alt+h} / \keycombo{Alt+l} or \keystroke{Tab} — Switch focus between the File Tree and Editor.
+  \item \keycombo{Alt+z} — Toggle Word Wrap (\type{:set wrap} / \type{:set nowrap}).
+  \item \keystroke{?} / \keystroke{n} / \keystroke{N} — Search inside the current file and jump to next/previous match.
+  \item \keystroke{g} / \keystroke{G} — Jump to the top / bottom of the File Tree or Editor.
+  \item \keycombo{Ctrl+u} / \keycombo{Ctrl+d} — Scroll half-page up / down in the Editor.
+  \item \keystroke{w} / \keystroke{b}, \keystroke{0} / \keystroke{\^} / \keystroke{\$} — Jump by word or to line start / first non-blank / line end.
+  \item \keystroke{\{} / \keystroke{\}} — Jump to previous / next paragraph.
+  \item \keystroke{f}\type{<c>} / \keystroke{t}\type{<c>} — Jump to / before \type{<c>} on the current line.
+  \item \keystroke{Enter} — Open the selected file from the File Tree into the Editor.
+  \item \keystroke{/} — Open the Fuzzy Finder.
+  \item \keystroke{n} / \keystroke{r} / \keystroke{d} (File Tree) — Create a new file / Rename / Delete (with confirmation).
+  \item \keystroke{i} / \keystroke{I} / \keystroke{a} / \keystroke{A} / \keystroke{o} / \keystroke{O} — Enter \type{INSERT} mode.
+  \item \keystroke{x} / \type{dw} / \type{dd} / \keystroke{D} (\type{d\$}) — Delete char / word / line / to end of line.
+  \item \type{cw} / \type{cc} / \keystroke{r}\type{<c>} — Change word / change line / replace single char.
+  \item \keystroke{J}, \type{>>} / \type{<<} — Join next line / indent or outdent line by 2 spaces.
+  \item \type{yy} / \keystroke{p} / \keystroke{P} — Yank line / paste below / paste above.
+  \item \keystroke{u} / \keycombo{Ctrl+r} — Undo / Redo.
+  \item \keystroke{v} — Enter \type{VISUAL} mode (\keystroke{d}/\keystroke{x} delete, \keystroke{c} change, \keystroke{y} yank, \keystroke{Esc} cancel).
+  \item \keystroke{:} — Enter \type{COMMAND} mode (\type{:w}, \type{:q}, \type{:wq}, \type{:q!}, \type{:<line>}, \type{:\%s/old/new/g}).
+  \item \keystroke{e} — Open the current file in \type{$EDITOR} (defaults to \type{vi}) and reload on exit.
+  \item \keycombo{Ctrl+w} — Save the current file.
+  \item \keystroke{Space} — Enter \type{LEADER} mode.
+  \item \keystroke{q} — Quit Notekey.
+\stopitemize
+
+\subsection{Insert Mode}
+
+\startitemize
+  \item \keystroke{Esc} — Return to \type{NORMAL} mode.
+  \item \keystroke{Enter}, \keystroke{Backspace}, Arrow keys — Standard text editing.
+\stopitemize
+
+\subsection{Leader Commands (\keystroke{Space})}
+
+\startitemize
+  \item \keycombo{Space+p} — \bold{Paste from Web:} Read \type{text/html} from the system clipboard (\type{wl-paste} / \type{xclip}), convert it to clean Markdown, and insert it at the cursor.
+  \item \keycombo{Space+f} — Open the Fuzzy Finder (\type{nucleo-matcher}) to search and open files.
+  \item \keycombo{Space+e+b} — Export the entire book (\type{book.md} + \type{chapters/}) to PDF in the background.
+  \item \keycombo{Space+e+p} — Export the current file to PDF in the background (uses \type{engine} in YAML frontmatter, defaulting to SILE \type{resilient.book}).
+  \item \keycombo{Space+e+s} / \keycombo{Space+e+c} — Force PDF export using SILE or ConTeXt.
+  \item \keycombo{Space+e+e} — Export the current file to EPUB3 via Pandoc in the background.
+  \item \keycombo{Space+o} — Open the latest exported PDF/EPUB in \type{foliokey} (or \type{NOTEKEY_PDF_VIEWER}).
+\stopitemize
+
+\subsection{Fuzzy Finder Mode}
+
+\startitemize
+  \item Type characters to filter files; \keystroke{Backspace} deletes a character.
+  \item \keystroke{Up} / \keystroke{Down} — Navigate matching files.
+  \item \keystroke{Enter} — Open the selected file.
+  \item \keystroke{Esc} — Cancel and return to \type{NORMAL} mode.
+\stopitemize
+
+\section{Frontmatter \& Template Resolution}
+
+Notekey reads YAML frontmatter (\type{--- ... ---}) at the top of a file (or \type{book.md} for a book directory):
+\startitemize
+  \item \type{engine}: \type{sile} (default) or \type{context}.
+  \item \type{template}: \type{book.sil} or \type{default.sil}; \type{sile_passes}: \type{2} (default).
+  \item \type{title}, \type{subtitle}, \type{tagline}, \type{author}, \type{translator}, \type{dedication}.
+  \item \type{chapters_dir}, \type{templates_dir}, \type{front_cover}, \type{back_cover}, \type{epub_cover}, \type{qr_pdf}, \type{download_url}, \type{pdf_producer}, \type{open_after}.
+\stopitemize
+
+Templates are resolved in priority order: (1) \type{templates_dir} in frontmatter, (2) \type{<project>/templates/} if present, (3) \type{--templates <dir>} or \type{~/.config/notekey/templates/}.
+
+\section{Troubleshooting}
+
+\startitemize
+  \item \bold{Missing tool error (\type{sile}, \type{pandoc}, \type{pdftk}):} Ensure the binary is in your shell \type{PATH}.
+  \item \bold{Missing \type{resilient.book}:} Run \type{luarocks list | grep resilient} and reinstall \type{resilient.sile} if needed.
+  \item \bold{Missing Vietnamese diacritics:} Ensure your files are saved as UTF-8 and that \type{Gentium Book Plus} / \type{Libertinus Serif} are installed (\type{fc-list | grep -i Gentium}).
+\stopitemize
+
+\stoptext

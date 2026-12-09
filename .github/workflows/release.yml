@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-macos-universal:
+    name: macOS Universal (Intel + Apple Silicon) DMG
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+
+      - name: Build x86_64 & aarch64
+        run: |
+          cargo build --release --target x86_64-apple-darwin
+          cargo build --release --target aarch64-apple-darwin
+
+      - name: Create Universal Binary & DMG
+        run: |
+          mkdir -p dist-dmg/notekey
+          lipo -create \
+            target/x86_64-apple-darwin/release/notekey \
+            target/aarch64-apple-darwin/release/notekey \
+            -output dist-dmg/notekey/notekey
+          chmod +x dist-dmg/notekey/notekey
+
+          cp -r templates dist-dmg/notekey/
+          cp README.md dist-dmg/notekey/
+
+          VERSION="${GITHUB_REF_NAME:-dev}"
+          hdiutil create \
+            -volname "notekey-${VERSION}" \
+            -srcfolder dist-dmg/notekey \
+            -ov -format UDZO \
+            "notekey-${VERSION}-macos-universal.dmg"
+
+      - name: Upload DMG to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: notekey-*-macos-universal.dmg
+
+  build-linux:
+    name: Linux x86_64 Tarball
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build release
+        run: cargo build --release
+
+      - name: Package tarball
+        run: |
+          VERSION="${GITHUB_REF_NAME:-dev}"
+          mkdir -p "notekey-${VERSION}-linux-x86_64"
+          cp target/release/notekey "notekey-${VERSION}-linux-x86_64/"
+          cp -r templates README.md "notekey-${VERSION}-linux-x86_64/"
+          tar -czf "notekey-${VERSION}-linux-x86_64.tar.gz" "notekey-${VERSION}-linux-x86_64"
+
+      - name: Upload Tarball to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: notekey-*-linux-x86_64.tar.gz

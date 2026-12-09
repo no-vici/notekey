@@ -1,0 +1,37 @@
+\mainlanguage[vn]
+\enableregime[utf]
+% Thiết lập font OpenType tiếng Việt
+\definefontfamily[mainfont][rm][Libertinus Serif]
+\definefontfamily[mainfont][ss][Noto Sans]
+\definefontfamily[mainfont][tt][JetBrains Mono][rscale=0.85]
+\setupbodyfont[mainfont, 11pt]
+% Khổ giấy A5 và lề cân đối
+\setuppapersize[A5][A5]
+\setuplayout[
+  backspace=18mm,
+  width=middle,
+  topspace=18mm,
+  height=middle,
+  header=10mm,
+  footer=12mm
+]
+% Giãn dòng và đoạn văn
+\setupinterlinespace[line=1.4em]
+\setupwhitespace[medium]
+% Định dạng tiêu đề chương
+\setuphead[chapter][style=\bfc, page=yes]
+\setuphead[section][style=\bfb]
+\starttext
+$if(title)$
+\startalignment[middle]
+  {\bfd $title$ \par}
+  $if(author)${\bfa $author$ \par}$endif$
+\stopalignment
+\blank[2*big]
+$endif$
+$if(toc)$
+\completecontent
+\page
+$endif$
+$body$
+\stoptext

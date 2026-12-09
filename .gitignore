@@ -1,0 +1,10 @@
+.antigravity/
+target/
+dist/
+*.idx
+*.ref
+*.toc
+*.txt
+*.tuc
+*.log
+*.pgf

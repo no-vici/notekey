@@ -1,0 +1,10 @@
+\begin[papersize=a5, class=resilient.book, layout=division]{document}
+% Kích hoạt bộ nạp Markdown & Djot tích hợp sẵn của resilient
+\use[module=packages.markdown]
+\use[module=packages.djot]
+% Nội dung do notekey truyền vào
+\lua{
+local src = os.getenv("NOTEKEY_SOURCE")
+if src and src ~= "" then SILE.call("include", { src = src }) end
+}
+\end{document}

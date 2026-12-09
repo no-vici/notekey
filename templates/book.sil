@@ -1,0 +1,181 @@
+\begin[papersize=a5, class=resilient.book, layout=division:12, offset=10mm, headers=novel]{document}
+
+% 1. Font chữ chính & Fallback đa ngôn ngữ
+\font[size=11.5pt, family="Gentium Book Plus"]
+\use[module=packages.font-fallback]
+\font:add-fallback[family="Libertinus Serif"]
+\font:add-fallback[family="Noto Serif CJK JP"]
+\font:add-fallback[family="JetBrainsMono Nerd Font"]
+
+% 2. Gói mở rộng của resilient & SILE
+\use[module=packages.markdown]
+\use[module=packages.djot]
+\use[module=packages.pdf]
+\use[module=packages.url]
+\use[module=packages.image]
+\use[module=packages.unichar]
+\use[module=packages.pullquote]
+\use[module=packages.userquote]
+\use[module=packages.background]
+\use[module=packages.smartquotes]
+\use[module=packages.resilient.headers]
+
+% 3. Style tiếng Việt (resilient.book tự nạp style mặc định)
+
+% 4. Hook Lua: tắt header & số trang ở trang trống; dựng trang đầu sách từ NOTEKEY_*
+\lua{
+local base = SILE.documentState.documentClass
+local oldFinishPage = base.finishPage
+
+base.finishPage = function (self)
+  local contentFrame = SILE.getFrame("content")
+  local has_content = contentFrame and contentFrame.entries and #contentFrame.entries > 0
+  if not has_content then
+    SILE.scratch.resilient = SILE.scratch.resilient or {}
+    SILE.scratch.resilient.headers = SILE.scratch.resilient.headers or {}
+    SILE.scratch.resilient.headers.noheader = true
+    SILE.scratch.resilient.headers.nofolio = true
+    if SILE.Commands["noheaderthispage"] then SILE.Commands["noheaderthispage"]({},{}) end
+    if SILE.Commands["nofoliothispage"] then SILE.Commands["nofoliothispage"]({},{}) end
+  end
+  return oldFinishPage(self)
+end
+
+local function meta(key, default)
+  local val = os.getenv("NOTEKEY_" .. key)
+  if val and val ~= "" then return val end
+  return default
+end
+
+base:registerCommand("notekey:render-frontmatter", function(_, _)
+  local title = meta("TITLE", "Tên Tác Phẩm")
+  local subtitle = meta("SUBTITLE", "")
+  local author = meta("AUTHOR", "")
+  local translator = meta("TRANSLATOR", "")
+  local tagline = meta("TAGLINE", "")
+  local dedication = meta("DEDICATION", "")
+  local qr_pdf = meta("QR_PDF", "")
+  local download_url = meta("DOWNLOAD_URL", "")
+
+  SILE.call("pdf:metadata", { key = "Title", value = title })
+  SILE.call("pdf:metadata", { key = "Author", value = author })
+  SILE.call("pdf:metadata", { key = "Creator", value = "Writer" })
+
+  -- Chỉ sinh trang 1 Placeholder khi cần thay thế bằng front_cover.pdf
+  local cover_mode = meta("COVER_MODE", "auto")
+  local has_front = meta("HAS_FRONT_COVER", "0") == "1"
+  local need_placeholder = (cover_mode == "replace") or (cover_mode == "auto" and has_front)
+
+  if need_placeholder then
+    SILE.call("nofolios")
+    SILE.call("center", {}, function()
+      SILE.call("vfill")
+      SILE.call("font", { size = "36pt" }, { "Cover Placeholder" })
+      SILE.call("vfill")
+    end)
+    SILE.call("open-spread")
+  else
+    SILE.call("nofolios")
+  end
+  SILE.call("rebox", { phantom = "true" }, { "Beginning of page marker" })
+  SILE.call("par")
+  if tagline ~= "" then
+    SILE.call("center", {}, function()
+      SILE.call("font", { size = "13pt" }, { tagline })
+    end)
+  end
+  SILE.call("skip", { height = "3.5cm" })
+  SILE.call("center", {}, function()
+    SILE.call("font", { size = "32pt", weight = 500 }, { title })
+  end)
+  if subtitle ~= "" then
+    SILE.call("skip", { height = "1.2cm" })
+    SILE.call("center", {}, function()
+      SILE.call("font", { size = "16pt", style = "italic" }, { subtitle })
+    end)
+  end
+  if author ~= "" then
+    SILE.call("skip", { height = "2.5cm" })
+    SILE.call("center", {}, function()
+      SILE.call("font", { size = "15pt" }, { author })
+    end)
+  end
+  if translator ~= "" then
+    SILE.call("skip", { height = "0.6cm" })
+    SILE.call("center", {}, function()
+      SILE.call("font", { size = "13pt", style = "italic" }, { translator })
+    end)
+  end
+  SILE.call("supereject")
+
+  -- Trang tải ebook + QR
+  if download_url ~= "" then
+    SILE.call("nofolios")
+    SILE.call("rebox", { phantom = "true" }, { "Beginning of page marker" })
+    SILE.call("par")
+    SILE.call("skip", { height = "4cm" })
+    SILE.call("par")
+    SILE.call("fullrule", { thickness = "0.5pt" })
+    SILE.call("skip", { height = "10pt" })
+    SILE.call("par")
+    SILE.call("font", { size = "10pt" }, function()
+      SILE.typesetter:typeset("Độc giả có thể truy cập ")
+      SILE.call("color", { color = "#2633ff" }, function()
+        SILE.call("href", { src = download_url }, { download_url })
+      end)
+      SILE.typesetter:typeset(" để tải về các định dạng khác (EPUB, AZW3, MOBI) đọc trên Kindle, Kobo hoặc máy tính bảng.")
+    end)
+    if qr_pdf ~= "" then
+      SILE.call("skip", { height = "0.6cm" })
+      SILE.call("par")
+      SILE.call("center", {}, function()
+        SILE.call("img", { src = qr_pdf, height = "4.5cm" })
+      end)
+    end
+    SILE.call("skip", { height = "10pt" })
+    SILE.call("par")
+    SILE.call("fullrule", { thickness = "0.5pt" })
+  end
+
+  -- Mục lục (số La Mã)
+  SILE.call("open-double-page")
+  SILE.call("set-counter", { id = "folio", value = 5, display = "roman" })
+  SILE.call("folios")
+  SILE.call("pdf:destination", { name = "table-of-contents" })
+  SILE.call("pdf:bookmark", { dest = "table-of-contents", title = "Nội Dung", level = 0 })
+  SILE.call("center", {}, function()
+    SILE.call("font", { size = "16pt", weight = 500, style = "italic" }, { "Nội Dung" })
+  end)
+  SILE.call("tableofcontents", { linking = "true" })
+
+  -- Lời đề tặng
+  if dedication ~= "" then
+    SILE.call("open-on-odd-page")
+    SILE.call("rebox", { phantom = "true" }, { "Beginning of page marker" })
+    SILE.call("skip", { height = "3.5cm" })
+    SILE.call("center", {}, function()
+      SILE.call("font", { size = "14pt", style = "italic" }, { dedication })
+    end)
+  end
+
+  -- Nội dung chính (số Ả Rập + running headers)
+  SILE.call("open-on-odd-page")
+  SILE.call("odd-running-header", {}, { title })
+  SILE.call("even-running-header", {}, { author })
+  SILE.call("set-counter", { id = "folio", value = 1, display = "arabic" })
+end)
+}
+
+\footnote:separator{{ }\break\hrule[width=5em,height=0.2pt]\medskip}
+
+\notekey:render-frontmatter
+
+\set[parameter=document.parskip, value=8pt]
+
+% Nội dung sách do notekey truyền vào
+\lua{
+local src = os.getenv("NOTEKEY_SOURCE")
+if src and src ~= "" then SILE.call("include", { src = src }) end
+}
+
+\end{document}

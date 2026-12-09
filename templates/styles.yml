@@ -1,0 +1,26 @@
+document:
+  font:
+    family: "Gentium Plus"
+    size: 10.5pt
+    baselineskip: 1.4em
+    parskip: 0.6em
+sectioning:
+  part:
+    font:
+      family: "Noto Sans"
+      weight: 700
+      size: 18pt
+  chapter:
+    font:
+      family: "Noto Sans"
+      weight: 700
+      size: 15pt
+  section:
+    font:
+      family: "Noto Sans"
+      weight: 600
+      size: 12.5pt
+verbatim:
+  font:
+    family: "JetBrains Mono"
+    size: 8.5pt
