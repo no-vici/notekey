@@ -8,3 +8,5 @@ dist/
 *.tuc
 *.log
 *.pgf
+*.gz
+m_k_i_v_*
