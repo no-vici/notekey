@@ -2,19 +2,29 @@
 set -euo pipefail
 
 echo "==> Installing system dependencies via pacman..."
-sudo pacman -S --needed --noconfirm \
-  rust \
-  sile \
-  luarocks \
-  pandoc \
-  ttf-gentium-plus \
-  ttf-libertinus \
+DEPS=(
+  sile
+  luarocks
+  ttf-gentium-plus
+  ttf-libertinus
   ttf-jetbrains-mono-nerd
+)
+if ! command -v cargo >/dev/null 2>&1; then
+  DEPS+=(rust)
+fi
+if ! command -v pandoc >/dev/null 2>&1; then
+  DEPS+=(pandoc)
+fi
+sudo pacman -S --needed --noconfirm "${DEPS[@]}"
 
-echo "==> Installing resilient.sile via LuaRocks..."
+echo "==> Checking resilient.sile via LuaRocks..."
 LUA_VER=$(sile -q <<< "SILE.lua_version" 2>/dev/null || echo "5.1")
-luarocks --local --lua-version "$LUA_VER" install resilient.sile || \
-  sudo luarocks --lua-version "$LUA_VER" install resilient.sile
+if ! luarocks --local --lua-version "$LUA_VER" show resilient.sile >/dev/null 2>&1; then
+  echo "==> Installing resilient.sile (user-level)..."
+  luarocks --local --lua-version "$LUA_VER" install resilient.sile
+else
+  echo "==> resilient.sile is already installed (user-level), skipping."
+fi
 
 echo "==> Building notekey (release)..."
 cargo build --release

@@ -1,33 +1,59 @@
-\mainlanguage[vn]
-\enableregime[utf]
-% Thiết lập font OpenType tiếng Việt
-\definefontfamily[mainfont][rm][Libertinus Serif]
+% \mainlanguage[vn]
+% \enableregime[utf]
+% Thiết lập font OpenType Tiếng Việt
+$if(font)$
+\definefontfamily[mainfont][rm][$font$]
 \definefontfamily[mainfont][ss][Noto Sans]
 \definefontfamily[mainfont][tt][JetBrains Mono][rscale=0.85]
 \setupbodyfont[mainfont, 11pt]
+$else$
+\setupbodyfont[pagella, 12pt]
+$endif$
 % Khổ giấy A5 và lề cân đối
 \setuppapersize[A5][A5]
 \setuplayout[
-  backspace=18mm,
+  backspace=15mm,
   width=middle,
-  topspace=18mm,
+  topspace=15mm,
   height=middle,
   header=10mm,
   footer=12mm
 ]
 % Giãn dòng và đoạn văn
-\setupinterlinespace[line=1.4em]
+\setupinterlinespace[line=1.2em]
 \setupwhitespace[medium]
-% Định dạng tiêu đề chương
-\setuphead[chapter][style=\bfc, page=yes]
-\setuphead[section][style=\bfb]
+% PDF metadata & liên kết
+\setupinteraction[
+  state=start,
+$if(title)$  title={$title$},$endif$
+$if(subtitle)$  subtitle={$subtitle$},$endif$
+$if(author)$  author={$author$},$endif$
+]
+% Định dạng tiêu đề chương (nhỏ hơn một nấc)
+\setuphead[chapter][style=\bfb, page=yes]
+\setuphead[section][style=\bfa]
+% Tương thích \startenumerate của Pandoc & wrap text cho khối code
+\let\startenumerate\startitemize
+\let\stopenumerate\stopitemize
+\setuptype[style=\ttx, lines=yes]
+\setuptyping[style=\ttxx, lines=yes, option=none]
 \starttext
 $if(title)$
+\startstandardmakeup
 \startalignment[middle]
   {\bfd $title$ \par}
-  $if(author)${\bfa $author$ \par}$endif$
+  $if(subtitle)$\blank[medium]{\bfb $subtitle$ \par}$endif$
+  $if(tagline)$\blank[small]{\it $tagline$ \par}$endif$
+  $if(author)$\blank[medium]{\bfa $author$ \par}$endif$
+  $if(translator)${\small Dịch giả: $translator$ \par}$endif$
 \stopalignment
+$if(dedication)$
 \blank[2*big]
+\startalignment[middle]
+  {\it $dedication$ \par}
+\stopalignment
+$endif$
+\stopstandardmakeup
 $endif$
 $if(toc)$
 \completecontent

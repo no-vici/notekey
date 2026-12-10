@@ -291,6 +291,17 @@ impl App {
                 self.prompt_input.clear();
                 self.mode = Mode::NewFile;
             }
+            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) && self.focus == Focus::Editor => {
+                self.editor.page_down(15);
+            }
+            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) && self.focus == Focus::Editor => {
+                if !self.editor.redo() {
+                    self.status_message = "Không có gì để Redo.".to_string();
+                }
+            }
+            KeyCode::Char('r') if self.focus == Focus::Editor => {
+                self.pending_op = Some('r');
+            }
             KeyCode::Char('r') => {
                 if let Some(path) = self.files.get(self.selected_file_idx) {
                     self.prompt_input = path
@@ -336,14 +347,6 @@ impl App {
             KeyCode::Char('u') if key.modifiers.contains(KeyModifiers::CONTROL) && self.focus == Focus::Editor => {
                 self.editor.page_up(15);
             }
-            KeyCode::Char('d') if key.modifiers.contains(KeyModifiers::CONTROL) && self.focus == Focus::Editor => {
-                self.editor.page_down(15);
-            }
-            KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) && self.focus == Focus::Editor => {
-                if !self.editor.redo() {
-                    self.status_message = "Không có gì để Redo.".to_string();
-                }
-            }
             KeyCode::Char('u') if self.focus == Focus::Editor => {
                 if !self.editor.undo() {
                     self.status_message = "Không có gì để Undo.".to_string();
@@ -377,9 +380,6 @@ impl App {
             }
             KeyCode::Char('<') if self.focus == Focus::Editor => {
                 self.pending_op = Some('<');
-            }
-            KeyCode::Char('r') if self.focus == Focus::Editor => {
-                self.pending_op = Some('r');
             }
             KeyCode::Char('v') if self.focus == Focus::Editor => {
                 self.visual_anchor = Some((self.editor.cursor_row, self.editor.cursor_col));

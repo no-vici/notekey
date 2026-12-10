@@ -1,5 +1,5 @@
 ---
-title: "Nghệ Thuật Dàn Trang Số"
+title: "Nghệ Thuật Dàn Trang Điện Tử"
 subtitle: "Từ Markdown thuần túy đến bản in PDF chuyên nghiệp"
 tagline: "NOTEKEY EXAMPLE BOOK"
 author: "Notekey Contributors"

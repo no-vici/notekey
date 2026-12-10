@@ -13,6 +13,7 @@ pub enum FrontmatterError {
     Yaml(#[from] serde_yaml::Error),
 }
 
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverMode {
     Auto,

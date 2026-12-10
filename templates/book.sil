@@ -1,7 +1,7 @@
 \begin[papersize=a5, class=resilient.book, layout=division:12, offset=10mm, headers=novel]{document}
 
 % 1. Font chữ chính & Fallback đa ngôn ngữ
-\font[size=11.5pt, family="Gentium Book Plus"]
+\font[size=11pt, family="Gentium Book Plus"]
 \use[module=packages.font-fallback]
 \font:add-fallback[family="Libertinus Serif"]
 \font:add-fallback[family="Noto Serif CJK JP"]
@@ -142,7 +142,7 @@ base:registerCommand("notekey:render-frontmatter", function(_, _)
   SILE.call("set-counter", { id = "folio", value = 5, display = "roman" })
   SILE.call("folios")
   SILE.call("pdf:destination", { name = "table-of-contents" })
-  SILE.call("pdf:bookmark", { dest = "table-of-contents", title = "Nội Dung", level = 0 })
+  SILE.call("pdf:bookmark", { dest = "table-of-contents", title = "Contents", level = 0 })
   SILE.call("center", {}, function()
     SILE.call("font", { size = "16pt", weight = 500, style = "italic" }, { "Nội Dung" })
   end)

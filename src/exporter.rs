@@ -253,6 +253,18 @@ fn prepare_source_file(
     };
 
     let Some(chapters_dir) = chapters_dir else {
+        let raw = fs::read_to_string(&config.input_path)?;
+        let stripped = strip_yaml_frontmatter(&raw);
+        if stripped.len() != raw.len() {
+            let ext = config
+                .input_path
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or("md");
+            let temp_path = config.output_dir.join(format!("{}_body.{}", stem, ext));
+            fs::write(&temp_path, stripped)?;
+            return Ok((temp_path.clone(), Some(temp_path)));
+        }
         return Ok((config.input_path.clone(), None));
     };
 
@@ -348,6 +360,7 @@ fn export_sile(
 
     let has_front = resolve_asset(config, meta.front_cover.as_deref()).is_some();
     let cover_mode_str = meta.cover_mode.clone().unwrap_or_else(|| "auto".to_string());
+    let toc_str = meta.toc.map(|b| if b { "1" } else { "0" }.to_string());
 
     let env_pairs: Vec<(&str, Option<String>)> = vec![
         ("NOTEKEY_TITLE", meta.title.clone().or_else(|| Some(stem.to_string()))),
@@ -356,6 +369,8 @@ fn export_sile(
         ("NOTEKEY_AUTHOR", meta.author.clone()),
         ("NOTEKEY_TRANSLATOR", meta.translator.clone()),
         ("NOTEKEY_DEDICATION", meta.dedication.clone()),
+        ("NOTEKEY_FONT", meta.font.clone()),
+        ("NOTEKEY_TOC", toc_str),
         ("NOTEKEY_DOWNLOAD_URL", meta.download_url.clone()),
         ("NOTEKEY_COVER_MODE", Some(cover_mode_str)),
         ("NOTEKEY_HAS_FRONT_COVER", Some(if has_front { "1" } else { "0" }.to_string())),
@@ -365,8 +380,20 @@ fn export_sile(
         ),
     ];
 
-    for pass in 1..=passes {
-        send(tx, format!("SILE: lượt {}/{} cho '{}'...", pass, passes, stem));
+    let smart_passes = meta.sile_passes.is_none();
+    let max_passes = if smart_passes { 3 } else { passes };
+    let project_dir = base_dir(config);
+    let toc_candidates = [
+        abs_out_dir.join(format!("{}_raw.toc", stem)),
+        abs_out_dir.join(format!("{}.toc", stem)),
+        project_dir.join(format!("{}_raw.toc", stem)),
+        project_dir.join(format!("{}.toc", stem)),
+        project_dir.join("book.toc"),
+    ];
+    let mut prev_toc: Option<Vec<u8>> = None;
+
+    for pass in 1..=max_passes {
+        send(tx, format!("SILE: lượt {}/{} cho '{}'...", pass, max_passes, stem));
         let mut cmd = Command::new("sile");
         for (k, v) in &env_pairs {
             if let Some(v) = v {
@@ -396,6 +423,21 @@ fn export_sile(
         }
         cmd.arg("-o").arg(&raw_pdf);
         run_command(cmd, &format!("SILE (lượt {})", pass))?;
+
+        if smart_passes {
+            let current_toc = toc_candidates
+                .iter()
+                .find_map(|p| fs::read(p).ok());
+            match (&prev_toc, &current_toc) {
+                // Nếu frontmatter bật toc: true, luôn chạy ít nhất 2 lượt để SILE nạp .toc
+                (None, None) if meta.toc == Some(true) && pass == 1 => {}
+                // Không có file .toc nào được tạo -> không cần chạy thêm lượt
+                (_, None) => break,
+                // File .toc không đổi so với lượt trước -> đã hội tụ
+                (Some(prev), Some(curr)) if prev == curr => break,
+                _ => prev_toc = current_toc,
+            }
+        }
     }
 
     send(tx, "Hậu kỳ PDF thuần Rust (lopdf)...".to_string());
@@ -560,17 +602,36 @@ fn export_context(config: &ExportConfig, source: &Path, stem: &str) -> Result<Pa
     check_binary("context")?;
 
     let abs_out_dir = fs::canonicalize(&config.output_dir)?;
-    let temp_tex = abs_out_dir.join(format!("{}.tex", stem));
+    let temp_tex = abs_out_dir.join(format!("{}_raw.tex", stem));
+    let raw_pdf = abs_out_dir.join(format!("{}_raw.pdf", stem));
     let out_pdf = abs_out_dir.join(format!("{}.pdf", stem));
     let template = effective_template_dir(config).join("default.tex");
+    let meta = &config.metadata;
 
     let mut pandoc = Command::new("pandoc");
-    pandoc.arg(source).arg("-t").arg("context").arg("-s").arg("-o").arg(&temp_tex);
-    if let Some(t) = &config.metadata.title {
-        pandoc.arg("--metadata").arg(format!("title={}", t));
+    pandoc
+        .arg(source)
+        .arg("-t")
+        .arg("context")
+        .arg("-s")
+        .arg("--no-highlight")
+        .arg("-o")
+        .arg(&temp_tex);
+    for (key, val) in [
+        ("title", meta.title.as_deref()),
+        ("subtitle", meta.subtitle.as_deref()),
+        ("tagline", meta.tagline.as_deref()),
+        ("author", meta.author.as_deref()),
+        ("translator", meta.translator.as_deref()),
+        ("dedication", meta.dedication.as_deref()),
+        ("font", meta.font.as_deref()),
+    ] {
+        if let Some(v) = val {
+            pandoc.arg("--metadata").arg(format!("{}={}", key, v));
+        }
     }
-    if let Some(a) = &config.metadata.author {
-        pandoc.arg("--metadata").arg(format!("author={}", a));
+    if meta.toc == Some(true) {
+        pandoc.arg("--variable").arg("toc=true");
     }
     if template.exists() {
         pandoc.arg("--template").arg(&template);
@@ -578,8 +639,14 @@ fn export_context(config: &ExportConfig, source: &Path, stem: &str) -> Result<Pa
     run_command(pandoc, "Pandoc -> ConTeXt")?;
 
     let mut ctx = Command::new("context");
-    ctx.current_dir(&abs_out_dir).arg("--nonstopmode").arg(&temp_tex);
+    ctx.current_dir(&abs_out_dir).arg("--batchmode");
+    if meta.toc == Some(false) {
+        ctx.arg("--once");
+    }
+    ctx.arg(&temp_tex);
     run_command(ctx, "ConTeXt")?;
+
+    post_process_pdf_rust(config, &raw_pdf, &out_pdf)?;
     Ok(out_pdf)
 }
 
@@ -596,14 +663,23 @@ fn export_epub(config: &ExportConfig, source: &Path, stem: &str) -> Result<PathB
         .arg("epub3")
         .arg("-o")
         .arg(&out_epub)
-        .arg("--toc")
-        .arg("--toc-depth=2")
+        .arg("--resource-path")
+        .arg(base_dir(config))
         .arg("--metadata")
         .arg(format!("title={}", meta.title.clone().unwrap_or_else(|| stem.to_string())))
         .arg("--metadata")
         .arg("lang=vi");
+    if meta.toc != Some(false) {
+        cmd.arg("--toc").arg("--toc-depth=2");
+    }
+    if let Some(s) = &meta.subtitle {
+        cmd.arg("--metadata").arg(format!("subtitle={}", s));
+    }
     if let Some(a) = &meta.author {
         cmd.arg("--metadata").arg(format!("author={}", a));
+    }
+    if let Some(tr) = &meta.translator {
+        cmd.arg("--metadata").arg(format!("contributor={}", tr));
     }
     match resolve_asset(config, meta.epub_css.as_deref()) {
         Some(css) => {

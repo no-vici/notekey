@@ -9,9 +9,6 @@
 
 ```text
 notekey/
-├── .antigravity/
-│   ├── RULES.md                # Coding rules, Vim keybindings & performance constraints
-│   └── SKILLS.md               # Technical context for resilient.sile, ConTeXt & Pandoc
 ├── Cargo.toml                  # Dependencies: ratatui, crossterm, serde_yaml, nucleo-matcher, anyhow, thiserror
 ├── README.md                   # Installation guide, dependencies & keybindings
 ├── templates/                  # Default templates (copied to ~/.config/notekey/templates/)
@@ -30,16 +27,10 @@ notekey/
 
 ---
 
-## 2. Antigravity IDE Configuration (`.antigravity/`)
+## 2. Default Templates (`templates/`)
 
-- `.antigravity/RULES.md`: Keyboard-First & Modal rules, Separation of Concerns, Non-Blocking UI (`std::thread` + `mpsc::channel`), Rust error handling (`anyhow` + `thiserror`, no `.unwrap()`).
-- `.antigravity/SKILLS.md`: SILE + `resilient.book`, ConTeXt, and Pandoc EPUB3 pipelines, plus typography rules (UTF-8, `\language[main=vi]`, `\mainlanguage[vn]`, OpenType fonts).
-
----
-
-## 3. Default Templates (`templates/`)
-
-- `templates/default.sil`: SILE + `resilient.sile` (`resilient.book`, `packages.markdown`, `packages.djot`, `\language[main=vi]`, `\style:load[file=styles.yml]`).
-- `templates/styles.yml`: Fonts `Gentium Plus`, `Noto Sans`, `JetBrains Mono`.
-- `templates/default.tex`: ConTeXt `\mainlanguage[vn]`, A5, `Libertinus Serif` / `Noto Sans` / `JetBrains Mono`.
-- `templates/epub.css`: Minimalist reading CSS for Pandoc EPUB3.
+- `templates/default.sil` & `templates/book.sil`: SILE + `resilient.sile` (`resilient.book`, `packages.markdown`, `packages.djot`, smart multi-pass convergence).
+- `templates/styles.yml` / `book-styles.yml`: Fonts `Gentium Plus`, `Noto Sans`, `JetBrains Mono`.
+- `templates/default.tex`: ConTeXt `\mainlanguage[vn]`, A5, `pagella` 12pt (or custom `$font$`), PDF metadata (`\setupinteraction`), frontmatter title block.
+- `templates/epub.css`: Minimalist reading CSS for Pandoc EPUB3 (with `--resource-path`, `subtitle`, `translator`, `epub_cover`, `toc` support).
+- Post-processing (`lopdf`): Both SILE and ConTeXt PDFs pass through `post_process_pdf_rust` for cover merging (`front_cover`, `sub_cover`, `back_cover`) and `pdf_producer` metadata.
