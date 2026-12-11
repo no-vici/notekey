@@ -81,7 +81,7 @@ impl App {
             mode: Mode::Normal,
             focus: Focus::FileTree,
             editor,
-            status_message: "Sẵn sàng | Space: Leader | i: Insert | q: Thoát".to_string(),
+            status_message: "Ready | Space: Leader | i: Insert | q: Quit".to_string(),
             fuzzy_query: String::new(),
             fuzzy_results: files,
             fuzzy_selected: 0,
@@ -102,11 +102,11 @@ impl App {
             match ev {
                 ExportEvent::Started(msg) => self.status_message = msg,
                 ExportEvent::Finished(path) => {
-                    self.status_message = format!("Đã xuất: {}", path.display());
+                    self.status_message = format!("Exported: {}", path.display());
                     self.last_exported = Some(path);
                 }
                 ExportEvent::Failed(err) => {
-                    self.status_message = format!("Lỗi xuất: {}", err.lines().next().unwrap_or(""));
+                    self.status_message = format!("Export error: {}", err.lines().next().unwrap_or(""));
                 }
             }
         }
@@ -148,21 +148,21 @@ impl App {
                     self.editor.push_undo();
                     self.editor.delete_word();
                     self.mode = Mode::Insert;
-                    self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                    self.status_message = "-- INSERT -- (Esc to exit)".to_string();
                 }
                 ('c', KeyCode::Char('c')) => {
                     self.editor.push_undo();
                     self.editor.delete_line();
                     self.editor.open_line_above();
                     self.mode = Mode::Insert;
-                    self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                    self.status_message = "-- INSERT -- (Esc to exit)".to_string();
                 }
                 ('r', KeyCode::Char(ch)) => self.editor.replace_char(ch),
                 ('>', KeyCode::Char('>')) => self.editor.indent_line(),
                 ('<', KeyCode::Char('<')) => self.editor.outdent_line(),
                 ('y', KeyCode::Char('y')) => {
                     self.editor.yank_line();
-                    self.status_message = "Đã yank dòng.".to_string();
+                    self.status_message = "Line yanked.".to_string();
                 }
                 ('f', KeyCode::Char(ch)) => self.editor.find_char(ch, false),
                 ('t', KeyCode::Char(ch)) => self.editor.find_char(ch, true),
@@ -197,9 +197,9 @@ impl App {
             KeyCode::Char('z') if key.modifiers.contains(KeyModifiers::ALT) => {
                 self.word_wrap = !self.word_wrap;
                 self.status_message = if self.word_wrap {
-                    "Word Wrap: BẬT".to_string()
+                    "Word Wrap: ON".to_string()
                 } else {
-                    "Word Wrap: TẮT".to_string()
+                    "Word Wrap: OFF".to_string()
                 };
             }
             KeyCode::Char('g') => match self.focus {
@@ -235,31 +235,31 @@ impl App {
             KeyCode::Char('i') => {
                 self.focus = Focus::Editor;
                 self.mode = Mode::Insert;
-                self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                self.status_message = "-- INSERT -- (Esc to exit)".to_string();
             }
             KeyCode::Char('a') => {
                 self.focus = Focus::Editor;
                 self.editor.move_right();
                 self.mode = Mode::Insert;
-                self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                self.status_message = "-- INSERT -- (Esc to exit)".to_string();
             }
             KeyCode::Char('A') => {
                 self.focus = Focus::Editor;
                 self.editor.move_line_end();
                 self.mode = Mode::Insert;
-                self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                self.status_message = "-- INSERT -- (Esc to exit)".to_string();
             }
             KeyCode::Char('o') => {
                 self.focus = Focus::Editor;
                 self.editor.open_line_below();
                 self.mode = Mode::Insert;
-                self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                self.status_message = "-- INSERT -- (Esc to exit)".to_string();
             }
             KeyCode::Char('O') => {
                 self.focus = Focus::Editor;
                 self.editor.open_line_above();
                 self.mode = Mode::Insert;
-                self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                self.status_message = "-- INSERT -- (Esc to exit)".to_string();
             }
             KeyCode::Char('0') if self.focus == Focus::Editor => {
                 self.editor.move_line_start();
@@ -296,7 +296,7 @@ impl App {
             }
             KeyCode::Char('r') if key.modifiers.contains(KeyModifiers::CONTROL) && self.focus == Focus::Editor => {
                 if !self.editor.redo() {
-                    self.status_message = "Không có gì để Redo.".to_string();
+                    self.status_message = "Nothing to Redo.".to_string();
                 }
             }
             KeyCode::Char('r') if self.focus == Focus::Editor => {
@@ -349,13 +349,13 @@ impl App {
             }
             KeyCode::Char('u') if self.focus == Focus::Editor => {
                 if !self.editor.undo() {
-                    self.status_message = "Không có gì để Undo.".to_string();
+                    self.status_message = "Nothing to Undo.".to_string();
                 }
             }
             KeyCode::Char('I') if self.focus == Focus::Editor => {
                 self.editor.move_first_non_blank();
                 self.mode = Mode::Insert;
-                self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                self.status_message = "-- INSERT -- (Esc to exit)".to_string();
             }
             KeyCode::Char('^') if self.focus == Focus::Editor => {
                 self.editor.move_first_non_blank();
@@ -424,7 +424,7 @@ impl App {
                     if let Some(path) = self.files.get(self.selected_file_idx).cloned() {
                         self.editor.load(&path)?;
                         self.focus = Focus::Editor;
-                        self.status_message = format!("Đang mở {}", path.display());
+                        self.status_message = format!("Opening {}", path.display());
                     }
                 }
             }
@@ -478,11 +478,11 @@ impl App {
                 match cmd.as_str() {
                     "w" => {
                         self.editor.save()?;
-                        self.status_message = "Đã lưu file.".to_string();
+                        self.status_message = "File saved.".to_string();
                     }
                     "q" => {
                         if self.editor.dirty {
-                            self.status_message = "File chưa lưu! Dùng :q! để thoát hoặc :wq để lưu.".to_string();
+                            self.status_message = "Unsaved changes! Use :q! to force quit or :wq to save.".to_string();
                         } else {
                             self.should_quit = true;
                         }
@@ -494,19 +494,19 @@ impl App {
                     }
                     "set wrap" => {
                         self.word_wrap = true;
-                        self.status_message = "Word Wrap: BẬT".to_string();
+                        self.status_message = "Word Wrap: ON".to_string();
                     }
                     "set nowrap" => {
                         self.word_wrap = false;
-                        self.status_message = "Word Wrap: TẮT".to_string();
+                        self.status_message = "Word Wrap: OFF".to_string();
                     }
                     _ if cmd.starts_with("%s/") => {
                         let parts: Vec<&str> = cmd.trim_start_matches("%s/").split('/').collect();
                         if parts.len() >= 2 {
                             let count = self.editor.replace_all(parts[0], parts[1]);
-                            self.status_message = format!("Đã thay thế {} vị trí.", count);
+                            self.status_message = format!("Replaced {} occurrence(s).", count);
                         } else {
-                            self.status_message = "Cú pháp: :%s/cũ/mới/g".to_string();
+                            self.status_message = "Syntax: :%s/old/new/g".to_string();
                         }
                     }
                     _ => {
@@ -517,10 +517,10 @@ impl App {
                                     .min(self.editor.lines.len() - 1);
                                 self.editor.cursor_col = 0;
                                 self.focus = Focus::Editor;
-                                self.status_message = format!("Dòng {}", self.editor.cursor_row + 1);
+                                self.status_message = format!("Line {}", self.editor.cursor_row + 1);
                             }
                         } else {
-                            self.status_message = format!("Lệnh không hợp lệ: :{}", cmd);
+                            self.status_message = format!("Invalid command: :{}", cmd);
                         }
                     }
                 }
@@ -557,14 +557,14 @@ impl App {
                     self.editor.delete_selection(anchor);
                 }
                 self.mode = Mode::Insert;
-                self.status_message = "-- INSERT -- (Esc để thoát)".to_string();
+                self.status_message = "-- INSERT -- (Esc to exit)".to_string();
             }
             KeyCode::Char('y') => {
                 if let Some(anchor) = self.visual_anchor.take() {
                     self.editor.yank_selection(anchor);
                 }
                 self.mode = Mode::Normal;
-                self.status_message = "Đã yank vùng chọn.".to_string();
+                self.status_message = "Selection yanked.".to_string();
             }
             _ => {}
         }
@@ -594,7 +594,7 @@ impl App {
             KeyCode::Char('p') => {
                 self.mode = Mode::Normal;
                 if self.editor.file_path.is_none() {
-                    self.status_message = "Chưa mở file nào để dán.".to_string();
+                    self.status_message = "No file open to paste into.".to_string();
                     return Ok(());
                 }
                 match crate::clipboard::paste_web_as_markdown() {
@@ -602,10 +602,10 @@ impl App {
                         let line_count = md.lines().count();
                         self.editor.insert_text(&md);
                         self.focus = Focus::Editor;
-                        self.status_message = format!("Đã dán {} dòng Markdown sạch từ web.", line_count);
+                        self.status_message = format!("Pasted {} line(s) of clean Markdown from web.", line_count);
                     }
                     Err(e) => {
-                        self.status_message = format!("Lỗi dán clipboard: {}", e);
+                        self.status_message = format!("Clipboard paste error: {}", e);
                     }
                 }
             }
@@ -616,7 +616,7 @@ impl App {
             }
             KeyCode::Char('e') => {
                 self.mode = Mode::LeaderExport;
-                self.status_message = "Xuất: [p] PDF | [b] Cả sách | [s] SILE | [c] ConTeXt | [e] EPUB3".to_string();
+                self.status_message = "Export: [p] PDF | [b] Full Book | [s] SILE | [c] ConTeXt | [e] EPUB3".to_string();
             }
             KeyCode::Char('o') => {
                 self.mode = Mode::Normal;
@@ -632,7 +632,7 @@ impl App {
 
     fn open_latest_export(&mut self) {
         let Some(input_path) = &self.editor.file_path else {
-            self.status_message = "Chưa mở file nào.".to_string();
+            self.status_message = "No file open.".to_string();
             return;
         };
         let stem = input_path
@@ -662,9 +662,9 @@ impl App {
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .spawn();
-            self.status_message = format!("Đang mở {} bằng {}", found.display(), viewer);
+            self.status_message = format!("Opening {} with {}", found.display(), viewer);
         } else {
-            self.status_message = format!("Chưa thấy file PDF/EPUB đã xuất cho '{}'.", stem);
+            self.status_message = format!("No exported PDF/EPUB found for '{}'.", stem);
         }
     }
 
@@ -690,7 +690,7 @@ impl App {
                     self.refresh_files();
                     let _ = self.editor.load(&new_path);
                     self.focus = Focus::Editor;
-                    self.status_message = format!("Đã tạo {}", new_path.display());
+                    self.status_message = format!("Created {}", new_path.display());
                 }
                 self.mode = Mode::Normal;
             }
@@ -715,7 +715,7 @@ impl App {
                         fs::rename(&old_path, &new_path)?;
                         self.refresh_files();
                         let _ = self.editor.load(&new_path);
-                        self.status_message = format!("Đã đổi tên thành {}", new_path.display());
+                        self.status_message = format!("Renamed to {}", new_path.display());
                     }
                 }
                 self.mode = Mode::Normal;
@@ -734,13 +734,13 @@ impl App {
                     if self.selected_file_idx >= self.files.len() && !self.files.is_empty() {
                         self.selected_file_idx = self.files.len() - 1;
                     }
-                    self.status_message = format!("Đã xóa {}", path.display());
+                    self.status_message = format!("Deleted {}", path.display());
                 }
                 self.mode = Mode::Normal;
             }
             KeyCode::Char('n') | KeyCode::Char('N') | KeyCode::Esc => {
                 self.mode = Mode::Normal;
-                self.status_message = "Đã hủy xóa.".to_string();
+                self.status_message = "Delete cancelled.".to_string();
             }
             _ => {}
         }
@@ -755,7 +755,7 @@ impl App {
     fn handle_leader_export(&mut self, key: KeyEvent) -> Result<()> {
         self.mode = Mode::Normal;
         let Some(input_path) = self.editor.file_path.clone() else {
-            self.status_message = "Chưa mở file nào để xuất.".to_string();
+            self.status_message = "No file open to export.".to_string();
             return Ok(());
         };
         if self.editor.dirty {
@@ -831,7 +831,7 @@ impl App {
                 if let Some(path) = self.fuzzy_results.get(self.fuzzy_selected).cloned() {
                     self.editor.load(&path)?;
                     self.focus = Focus::Editor;
-                    self.status_message = format!("Đang mở {}", path.display());
+                    self.status_message = format!("Opening {}", path.display());
                 }
                 self.mode = Mode::Normal;
             }

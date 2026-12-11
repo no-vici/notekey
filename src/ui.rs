@@ -232,7 +232,7 @@ fn render_status_bar(f: &mut Frame, app: &App, area: Rect) {
         .map(|l| l.split_whitespace().count())
         .sum();
     let stats = format!(
-        " {} từ | Ln {}, Col {} ",
+        " {} words | Ln {}, Col {} ",
         word_count,
         app.editor.cursor_row + 1,
         app.editor.cursor_col + 1
@@ -265,7 +265,7 @@ fn render_fuzzy_popup(f: &mut Frame, app: &App) {
     let input = Paragraph::new(app.fuzzy_query.as_str()).block(
         Block::default()
             .borders(Borders::ALL)
-            .title(" Tìm file (Fuzzy) "),
+            .title(" Find File (Fuzzy) "),
     );
     f.render_widget(input, chunks[0]);
 
@@ -295,9 +295,9 @@ fn render_prompt_popup(f: &mut Frame, app: &App) {
     let area = centered_rect(50, 15, f.area());
     f.render_widget(Clear, area);
     let title = if app.mode == Mode::NewFile {
-        " Tạo tệp mới (Enter để lưu, Esc để hủy) "
+        " New File (Enter to save, Esc to cancel) "
     } else {
-        " Đổi tên tệp (Enter để lưu, Esc để hủy) "
+        " Rename File (Enter to save, Esc to cancel) "
     };
     let input = Paragraph::new(app.prompt_input.as_str()).block(
         Block::default()
@@ -316,13 +316,13 @@ fn render_confirm_delete_popup(f: &mut Frame, app: &App) {
         .get(app.selected_file_idx)
         .and_then(|p| p.file_name())
         .and_then(|n| n.to_str())
-        .unwrap_or("tệp này");
-    let text = format!("Xóa '{}'? [y/Enter] Đồng ý  |  [n/Esc] Hủy", name);
+        .unwrap_or("this file");
+    let text = format!("Delete '{}'? [y/Enter] Yes  |  [n/Esc] Cancel", name);
     let popup = Paragraph::new(text).block(
         Block::default()
             .borders(Borders::ALL)
             .border_style(Style::default().fg(Color::Red))
-            .title(" Xác nhận xóa "),
+            .title(" Confirm Delete "),
     );
     f.render_widget(popup, area);
 }

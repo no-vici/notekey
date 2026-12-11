@@ -7,9 +7,9 @@ use crate::exporter::PdfEngine;
 
 #[derive(Debug, Error)]
 pub enum FrontmatterError {
-    #[error("Không thể đọc tệp ghi chú: {0}")]
+    #[error("Failed to read note file: {0}")]
     Io(#[from] std::io::Error),
-    #[error("Lỗi cú pháp YAML frontmatter: {0}")]
+    #[error("YAML frontmatter syntax error: {0}")]
     Yaml(#[from] serde_yaml::Error),
 }
 
@@ -42,6 +42,7 @@ pub struct Frontmatter {
     pub front_cover: Option<String>,
     pub sub_cover: Option<String>,
     pub back_cover: Option<String>,
+    pub foreword: Option<String>,
     pub cover_mode: Option<String>,
     pub epub_cover: Option<String>,
     pub epub_css: Option<String>,

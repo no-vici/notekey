@@ -5,6 +5,7 @@ echo "==> Installing system dependencies via pacman..."
 DEPS=(
   sile
   luarocks
+  poppler
   ttf-gentium-plus
   ttf-libertinus
   ttf-jetbrains-mono-nerd

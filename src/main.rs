@@ -29,12 +29,12 @@ pub fn default_pdf_viewer() -> String {
 
 fn run_export_cli(args: &[String]) -> Result<()> {
     let Some(file_arg) = args.first() else {
-        bail!("Cách dùng: notekey export <file.md | thư-mục-sách> [--engine sile|context] [--format pdf|epub] [--out <dir>] [--open]");
+        bail!("Usage: notekey export <file.md | book-dir> [--engine sile|context] [--format pdf|epub] [--out <dir>] [--open]");
     };
 
     let input_path = PathBuf::from(file_arg);
     if !input_path.exists() {
-        bail!("Không tìm thấy '{}'", input_path.display());
+        bail!("Not found: '{}'", input_path.display());
     }
     let fm = Frontmatter::from_path(&input_path)?;
 
@@ -52,7 +52,7 @@ fn run_export_cli(args: &[String]) -> Result<()> {
                 engine = match args.get(i).map(String::as_str) {
                     Some("context") => PdfEngine::Context,
                     Some("sile") => PdfEngine::Sile,
-                    other => bail!("Engine không hợp lệ: {:?} (hỗ trợ: sile, context)", other),
+                    other => bail!("Invalid engine: {:?} (supported: sile, context)", other),
                 };
             }
             "--format" => {
@@ -60,7 +60,7 @@ fn run_export_cli(args: &[String]) -> Result<()> {
                 is_epub = match args.get(i).map(String::as_str) {
                     Some("epub") => true,
                     Some("pdf") => false,
-                    other => bail!("Định dạng không hợp lệ: {:?} (hỗ trợ: pdf, epub)", other),
+                    other => bail!("Invalid format: {:?} (supported: pdf, epub)", other),
                 };
             }
             "--out" => {
@@ -72,7 +72,7 @@ fn run_export_cli(args: &[String]) -> Result<()> {
                 tpl_dir = args.get(i).map(PathBuf::from);
             }
             "--open" => open_after = true,
-            other => bail!("Tham số không hợp lệ: '{}'", other),
+            other => bail!("Invalid argument: '{}'", other),
         }
         i += 1;
     }
@@ -88,13 +88,13 @@ fn run_export_cli(args: &[String]) -> Result<()> {
     };
 
     let out = export_sync(&config)?;
-    println!("Xuất thành công: {}", out.display());
+    println!("Exported successfully: {}", out.display());
     Ok(())
 }
 
 fn run_init_book(args: &[String]) -> Result<()> {
     let Some(slug) = args.first() else {
-        bail!("Cách dùng: notekey init-book <tên-thư-mục> [--title \"Tiêu đề\"] [--author \"Tác giả\"]");
+        bail!("Usage: notekey init-book <dir-name> [--title \"Title\"] [--author \"Author\"]");
     };
     let mut title = slug.clone();
     let mut author = String::new();
@@ -113,14 +113,14 @@ fn run_init_book(args: &[String]) -> Result<()> {
                     author = v.clone();
                 }
             }
-            other => bail!("Tham số không hợp lệ: '{}'", other),
+            other => bail!("Invalid argument: '{}'", other),
         }
         i += 1;
     }
 
     let book_dir = Path::new(slug);
     if book_dir.exists() {
-        bail!("Thư mục '{}' đã tồn tại!", book_dir.display());
+        bail!("Directory '{}' already exists!", book_dir.display());
     }
     let chapters = book_dir.join("chapters");
     let graphics = book_dir.join("graphics");
@@ -172,13 +172,13 @@ open_after: true
     )?;
 
     let d = book_dir.display();
-    println!("Đã khởi tạo dự án sách tại: {}/", d);
-    println!("  ├── book.md      (metadata & cấu hình xuất bản)");
+    println!("Initialized book project at: {}/", d);
+    println!("  ├── book.md      (metadata & export configuration)");
     println!("  ├── chapters/    (01_khoi-dau.md, 02_tiep-noi.md, ...)");
     println!("  ├── graphics/    (front_cover.pdf, front_cover.png, ...)");
-    println!("  └── dist/        (PDF & EPUB thành phẩm)");
-    println!("\nViết:     notekey {}", d);
-    println!("Xuất PDF: notekey export {} --out {}/dist", d, d);
+    println!("  └── dist/        (output PDF & EPUB)");
+    println!("\nWrite:      notekey {}", d);
+    println!("Export PDF: notekey export {} --out {}/dist", d, d);
     Ok(())
 }
 
@@ -190,9 +190,9 @@ fn main() -> Result<()> {
         Some("init-book") => return run_init_book(&args[1..]),
         Some("--help") | Some("-h") => {
             println!("notekey - Minimalist Vim-modal Markdown Editor & Typesetting Orchestrator");
-            println!("  notekey [path]                      Mở giao diện TUI");
-            println!("  notekey export <file|dir> [opts]    Xuất PDF/EPUB (--engine, --format, --out, --open)");
-            println!("  notekey init-book <name> [opts]     Tạo dự án sách (--title, --author)");
+            println!("  notekey [path]                      Open TUI");
+            println!("  notekey export <file|dir> [opts]    Export PDF/EPUB (--engine, --format, --out, --open)");
+            println!("  notekey init-book <name> [opts]     Initialize book project (--title, --author)");
             return Ok(());
         }
         _ => {}

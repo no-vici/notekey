@@ -12,11 +12,11 @@ use crate::frontmatter::{master_file_for, CoverMode, Frontmatter};
 
 #[derive(Debug, Error)]
 pub enum ExportError {
-    #[error("Không tìm thấy công cụ '{0}' trên hệ thống. Hãy kiểm tra biến môi trường PATH.")]
+    #[error("Tool '{0}' not found on system. Please check your PATH.")]
     MissingTool(String),
-    #[error("Lỗi đọc/ghi hệ thống tệp: {0}")]
+    #[error("Filesystem I/O error: {0}")]
     Io(#[from] std::io::Error),
-    #[error("Quá trình biên dịch thất bại:\n{0}")]
+    #[error("Compilation failed:\n{0}")]
     CompileFailed(String),
 }
 
@@ -54,7 +54,7 @@ pub enum ExportEvent {
 /// Khởi chạy tác vụ xuất file ở luồng nền để không làm đứng giao diện TUI
 pub fn spawn_export(config: ExportConfig, tx: Sender<ExportEvent>) {
     thread::spawn(move || {
-        let _ = tx.send(ExportEvent::Started(format!("Đang xuất {}...", stem_of(&config))));
+        let _ = tx.send(ExportEvent::Started(format!("Exporting {}...", stem_of(&config))));
         match export_with_progress(&config, Some(&tx)) {
             Ok(out_path) => {
                 if config.open_after {
@@ -271,7 +271,7 @@ fn prepare_source_file(
     let chapters = collect_chapter_files(&chapters_dir)?;
     if chapters.is_empty() {
         return Err(ExportError::CompileFailed(format!(
-            "Không tìm thấy tệp chương nào trong '{}'",
+            "No chapter files found in '{}'",
             chapters_dir.display()
         )));
     }
@@ -375,6 +375,10 @@ fn export_sile(
         ("NOTEKEY_COVER_MODE", Some(cover_mode_str)),
         ("NOTEKEY_HAS_FRONT_COVER", Some(if has_front { "1" } else { "0" }.to_string())),
         (
+            "NOTEKEY_FOREWORD",
+            resolve_asset(config, meta.foreword.as_deref()).map(|p| p.display().to_string()),
+        ),
+        (
             "NOTEKEY_QR_PDF",
             resolve_asset(config, meta.qr_pdf.as_deref()).map(|p| p.display().to_string()),
         ),
@@ -393,7 +397,7 @@ fn export_sile(
     let mut prev_toc: Option<Vec<u8>> = None;
 
     for pass in 1..=max_passes {
-        send(tx, format!("SILE: lượt {}/{} cho '{}'...", pass, max_passes, stem));
+        send(tx, format!("SILE: pass {}/{} for '{}'...", pass, max_passes, stem));
         let mut cmd = Command::new("sile");
         for (k, v) in &env_pairs {
             if let Some(v) = v {
@@ -422,7 +426,7 @@ fn export_sile(
             }
         }
         cmd.arg("-o").arg(&raw_pdf);
-        run_command(cmd, &format!("SILE (lượt {})", pass))?;
+        run_command(cmd, &format!("SILE (pass {})", pass))?;
 
         if smart_passes {
             let current_toc = toc_candidates
@@ -440,9 +444,53 @@ fn export_sile(
         }
     }
 
-    send(tx, "Hậu kỳ PDF thuần Rust (lopdf)...".to_string());
+    send(tx, "Post-processing PDF in pure Rust (lopdf)...".to_string());
     post_process_pdf_rust(config, &raw_pdf, &final_pdf)?;
     Ok(final_pdf)
+}
+
+fn resolve_back_cover_pdf(
+    config: &ExportConfig,
+    abs_out_dir: &Path,
+    stem: &str,
+) -> Result<Option<PathBuf>, ExportError> {
+    let Some(back) = resolve_asset(config, config.metadata.back_cover.as_deref()) else {
+        return Ok(None);
+    };
+    let is_sil = back
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|e| e.eq_ignore_ascii_case("sil"))
+        .unwrap_or(false);
+    if !is_sil {
+        return Ok(Some(back));
+    }
+    check_binary("sile")?;
+    let out_pdf = abs_out_dir.join(format!("{}_back_cover.pdf", stem));
+    let raw_sil = fs::read_to_string(&back)?;
+    let target_sil = if raw_sil.contains("\\begin{document}") || raw_sil.contains("\\begin[") {
+        back.clone()
+    } else {
+        let abs_back = fs::canonicalize(&back)?;
+        let wrapper = abs_out_dir.join(format!("{}_back_cover_wrap.sil", stem));
+        let content = format!(
+            "\\begin[papersize=a5, class=resilient.book, layout=division:12, offset=10mm]{{document}}\n\
+             \\font[size=11.5pt, family=\"Gentium Book Plus\"]\n\
+             \\use[module=packages.image]\n\
+             \\include[src={}]\n\
+             \\end{{document}}\n",
+            abs_back.display()
+        );
+        fs::write(&wrapper, content)?;
+        wrapper
+    };
+    let mut cmd = Command::new("sile");
+    cmd.current_dir(base_dir(config))
+        .arg(&target_sil)
+        .arg("-o")
+        .arg(&out_pdf);
+    run_command(cmd, "SILE (back_cover.sil)")?;
+    Ok(Some(out_pdf))
 }
 
 fn post_process_pdf_rust(
@@ -452,11 +500,16 @@ fn post_process_pdf_rust(
 ) -> Result<(), ExportError> {
     let front = resolve_asset(config, config.metadata.front_cover.as_deref());
     let sub = resolve_asset(config, config.metadata.sub_cover.as_deref());
-    let back = resolve_asset(config, config.metadata.back_cover.as_deref());
+    let stem = final_pdf
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("book");
+    let out_dir = final_pdf.parent().unwrap_or_else(|| Path::new("."));
+    let back = resolve_back_cover_pdf(config, out_dir, stem)?;
     let mode = config.metadata.resolved_cover_mode(front.is_some());
 
     let main_doc = Document::load(raw_pdf)
-        .map_err(|e| ExportError::CompileFailed(format!("Không đọc được PDF gốc: {}", e)))?;
+        .map_err(|e| ExportError::CompileFailed(format!("Failed to read source PDF: {}", e)))?;
     let total_main_pages = main_doc.get_pages().len() as u32;
 
     let mut parts: Vec<(PathBuf, Option<Vec<u32>>)> = Vec::new();
@@ -503,7 +556,7 @@ fn post_process_pdf_rust(
     set_pdf_producer(&mut final_doc, config.metadata.pdf_producer());
     final_doc
         .save(final_pdf)
-        .map_err(|e| ExportError::CompileFailed(format!("Lỗi lưu PDF thành phẩm: {}", e)))?;
+        .map_err(|e| ExportError::CompileFailed(format!("Failed to save output PDF: {}", e)))?;
 
     let _ = fs::remove_file(raw_pdf);
     Ok(())
@@ -526,7 +579,7 @@ fn merge_pdf_parts(parts: &[(PathBuf, Option<Vec<u32>>)]) -> Result<Document, Ex
 
     for (path, page_filter) in parts {
         let mut doc = Document::load(path)
-            .map_err(|e| ExportError::CompileFailed(format!("Lỗi đọc PDF '{}': {}", path.display(), e)))?;
+            .map_err(|e| ExportError::CompileFailed(format!("Failed to read PDF '{}': {}", path.display(), e)))?;
         if let Some(keep) = page_filter {
             let all_pages: Vec<u32> = doc.get_pages().keys().copied().collect();
             let to_delete: Vec<u32> = all_pages.into_iter().filter(|p| !keep.contains(p)).collect();
@@ -545,8 +598,24 @@ fn merge_pdf_parts(parts: &[(PathBuf, Option<Vec<u32>>)]) -> Result<Document, Ex
         }
 
         for (_, object_id) in doc.get_pages() {
-            if let Ok(obj) = doc.get_object(object_id) {
-                documents_pages.insert(object_id, obj.clone());
+            if let Ok(mut obj) = doc.get_object(object_id).cloned() {
+                if let Ok(dict) = obj.as_dict_mut() {
+                    if !dict.has(b"MediaBox") {
+                        let mut cur_parent = dict.get(b"Parent").ok().and_then(|o| o.as_reference().ok());
+                        while let Some(pid) = cur_parent {
+                            if let Ok(Object::Dictionary(pdict)) = doc.get_object(pid) {
+                                if let Ok(mb) = pdict.get(b"MediaBox") {
+                                    dict.set("MediaBox", mb.clone());
+                                    break;
+                                }
+                                cur_parent = pdict.get(b"Parent").ok().and_then(|o| o.as_reference().ok());
+                            } else {
+                                break;
+                            }
+                        }
+                    }
+                }
+                documents_pages.insert(object_id, obj);
             }
         }
         documents_objects.extend(doc.objects);
@@ -650,15 +719,95 @@ fn export_context(config: &ExportConfig, source: &Path, stem: &str) -> Result<Pa
     Ok(out_pdf)
 }
 
+fn prepare_epub_source(
+    config: &ExportConfig,
+    source: &Path,
+    stem: &str,
+) -> Result<(PathBuf, Option<PathBuf>), ExportError> {
+    let content = fs::read_to_string(source)?;
+    if !content.contains(".pdf)") {
+        return Ok((source.to_path_buf(), None));
+    }
+
+    let base = base_dir(config);
+    let mut out = String::with_capacity(content.len());
+    let mut rest = content.as_str();
+    let mut changed = false;
+    let mut img_idx = 0usize;
+
+    while let Some(open_idx) = rest.find("](") {
+        out.push_str(&rest[..open_idx + 2]);
+        rest = &rest[open_idx + 2..];
+        let Some(close_idx) = rest.find(')') else {
+            break;
+        };
+        let target = &rest[..close_idx];
+        if target.to_ascii_lowercase().ends_with(".pdf") && !target.contains("://") {
+            let pdf_path = base.join(target);
+            let mut replacement: Option<String> = None;
+
+            for ext in ["png", "svg", "jpg", "jpeg"] {
+                let sibling = pdf_path.with_extension(ext);
+                if sibling.is_file() {
+                    if let Ok(rel) = sibling.strip_prefix(&base) {
+                        replacement = Some(rel.display().to_string());
+                    } else {
+                        replacement = Some(sibling.display().to_string());
+                    }
+                    break;
+                }
+            }
+
+            if replacement.is_none() && pdf_path.is_file() && check_binary("pdftoppm").is_ok() {
+                img_idx += 1;
+                let prefix = config.output_dir.join(format!("{}_img_{}", stem, img_idx));
+                let mut conv = Command::new("pdftoppm");
+                conv.arg("-png")
+                    .arg("-r")
+                    .arg("300")
+                    .arg("-singlefile")
+                    .arg(&pdf_path)
+                    .arg(&prefix);
+                if run_command(conv, "pdftoppm (PDF -> PNG)").is_ok() {
+                    let png_path = prefix.with_extension("png");
+                    if png_path.is_file() {
+                        replacement = Some(png_path.display().to_string());
+                    }
+                }
+            }
+
+            if let Some(rep) = replacement {
+                out.push_str(&rep);
+                changed = true;
+            } else {
+                out.push_str(target);
+            }
+        } else {
+            out.push_str(target);
+        }
+        out.push(')');
+        rest = &rest[close_idx + 1..];
+    }
+    out.push_str(rest);
+
+    if !changed {
+        return Ok((source.to_path_buf(), None));
+    }
+    let temp_epub_md = config.output_dir.join(format!("{}_epub.md", stem));
+    fs::write(&temp_epub_md, out)?;
+    Ok((temp_epub_md.clone(), Some(temp_epub_md)))
+}
+
 fn export_epub(config: &ExportConfig, source: &Path, stem: &str) -> Result<PathBuf, ExportError> {
     check_binary("pandoc")?;
 
+    let (epub_source, temp_epub_md) = prepare_epub_source(config, source, stem)?;
     let out_epub = config.output_dir.join(format!("{}.epub", stem));
     let default_css = effective_template_dir(config).join("epub.css");
     let meta = &config.metadata;
 
     let mut cmd = Command::new("pandoc");
-    cmd.arg(source)
+    cmd.arg(&epub_source)
         .arg("-t")
         .arg("epub3")
         .arg("-o")
@@ -694,6 +843,9 @@ fn export_epub(config: &ExportConfig, source: &Path, stem: &str) -> Result<PathB
         cmd.arg(format!("--epub-cover-image={}", cover.display()));
     }
     run_command(cmd, "Pandoc EPUB3")?;
+    if let Some(tmp) = temp_epub_md {
+        let _ = fs::remove_file(tmp);
+    }
     Ok(out_epub)
 }
 

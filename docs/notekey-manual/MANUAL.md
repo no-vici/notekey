@@ -27,6 +27,7 @@ Depending on your target output format, install the following tools:
   ```
 - **ConTeXt** (optional PDF engine for technical/math books): install ConTeXt LMTX and `pandoc`.
 - **Pandoc** (required for EPUB3 and ConTeXt): install `pandoc`.
+- **Poppler** (optional, recommended for EPUB3): install `poppler` (`pdftoppm`) to automatically convert `.pdf` vector images into `.png` during EPUB3 export.
 - **Recommended Fonts**: `Gentium Book Plus`, `Libertinus Serif`, `TeX Gyre Pagella`, `Noto Sans`, `JetBrainsMono Nerd Font`.
 
 ## Installing `notekey` and Default Templates {.unnumbered}

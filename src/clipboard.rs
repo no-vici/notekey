@@ -8,7 +8,7 @@ pub fn paste_web_as_markdown() -> Result<String> {
         let trimmed = html.trim();
         if !trimmed.is_empty() {
             let md = htmd::convert(trimmed)
-                .map_err(|e| anyhow::anyhow!("Lỗi chuyển đổi HTML sang Markdown: {}", e))?;
+                .map_err(|e| anyhow::anyhow!("HTML to Markdown conversion error: {}", e))?;
             return Ok(clean_markdown(&md));
         }
     }
@@ -19,7 +19,7 @@ pub fn paste_web_as_markdown() -> Result<String> {
         }
     }
 
-    bail!("Clipboard trống hoặc không tìm thấy wl-paste / xclip")
+    bail!("Clipboard is empty or wl-paste / xclip not found")
 }
 
 fn read_clipboard_mime(mime: &str) -> Result<String> {
@@ -41,7 +41,7 @@ fn read_clipboard_mime(mime: &str) -> Result<String> {
     }?;
 
     if !output.status.success() {
-        bail!("Không đọc được định dạng {}", mime);
+        bail!("Failed to read format {}", mime);
     }
 
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
