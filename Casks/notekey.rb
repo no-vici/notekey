@@ -1,6 +1,6 @@
 cask "notekey" do
-  version "0.1.1"
-  sha256 "dd5ff60763361a1548687353e7788c949273f462f7f341bf32daa2c4b081e9f7"
+  version "0.1.2"
+  sha256 "b9f0e353d3a8846cf7318939cfadab72bbf55aa1615164260a8c1b9299444726"
 
   url "https://github.com/no-vici/notekey/releases/download/v#{version}/notekey-v#{version}-macos-universal.dmg"
   name "notekey"
