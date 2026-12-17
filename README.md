@@ -10,6 +10,15 @@ Minimalist, Keyboard-First (Vim modal), Zero-Bloat Rust TUI Markdown Editor & Ty
 
 ### macOS (Universal — Intel & Apple Silicon)
 
+#### Homebrew (Recommended)
+
+```bash
+brew tap no-vici/notekey https://github.com/no-vici/notekey
+brew install --cask notekey
+```
+
+#### Manual DMG Install
+
 1. Download `notekey-v*-macos-universal.dmg` from [GitHub Releases](https://github.com/no-vici/notekey/releases).
 2. Open the `.dmg` file and copy `notekey` (along with `templates/`) to a directory in your `$PATH` (e.g., `/usr/local/bin` or `~/.local/bin`):
 

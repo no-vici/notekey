@@ -44,7 +44,10 @@ impl EditorState {
 
     pub fn save(&mut self) -> Result<()> {
         if let Some(path) = &self.file_path {
-            let content = self.lines.join("\n");
+            let mut content = self.lines.join("\n");
+            if !content.ends_with('\n') {
+                content.push('\n');
+            }
             fs::write(path, content)?;
             self.dirty = false;
         }
@@ -435,6 +438,7 @@ impl EditorState {
         if self.yank_buffer.is_empty() {
             return;
         }
+        self.push_undo();
         if self.lines.is_empty() {
             self.lines.push(self.yank_buffer.clone());
             self.cursor_row = 0;

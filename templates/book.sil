@@ -20,7 +20,7 @@
 \use[module=packages.smartquotes]
 \use[module=packages.resilient.headers]
 
-% 3. Style tiếng Việt (resilient.book tự nạp style mặc định)
+% 3. Style Tiếng Việt (resilient.book tự nạp style mặc định)
 
 % 4. Hook Lua: tắt header & số trang ở trang trống; dựng trang đầu sách từ NOTEKEY_*
 \lua{

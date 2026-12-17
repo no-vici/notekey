@@ -23,6 +23,14 @@ pub fn paste_web_as_markdown() -> Result<String> {
 }
 
 fn read_clipboard_mime(mime: &str) -> Result<String> {
+    if cfg!(target_os = "macos") {
+        let output = Command::new("pbpaste").output()?;
+        if !output.status.success() {
+            bail!("Failed to read macOS clipboard");
+        }
+        return Ok(String::from_utf8_lossy(&output.stdout).into_owned());
+    }
+
     let is_wayland = env::var("WAYLAND_DISPLAY").is_ok();
     let output = if is_wayland {
         Command::new("wl-paste")

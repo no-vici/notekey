@@ -65,7 +65,11 @@ fn render_file_tree(f: &mut Frame, app: &App, area: Rect) {
             .border_style(border_style)
             .title(" Files "),
     );
-    f.render_widget(list, area);
+    let mut state = ListState::default();
+    if !app.files.is_empty() {
+        state.select(Some(app.selected_file_idx));
+    }
+    f.render_stateful_widget(list, area, &mut state);
 }
 
 fn render_editor(f: &mut Frame, app: &mut App, area: Rect) {

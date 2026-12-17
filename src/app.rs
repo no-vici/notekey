@@ -501,7 +501,8 @@ impl App {
                         self.status_message = "Word Wrap: OFF".to_string();
                     }
                     _ if cmd.starts_with("%s/") => {
-                        let parts: Vec<&str> = cmd.trim_start_matches("%s/").split('/').collect();
+                        let rest = cmd.strip_prefix("%s/").unwrap_or("");
+                        let parts: Vec<&str> = rest.split('/').collect();
                         if parts.len() >= 2 {
                             let count = self.editor.replace_all(parts[0], parts[1]);
                             self.status_message = format!("Replaced {} occurrence(s).", count);
@@ -910,11 +911,32 @@ fn collect_markdown_files(dir: &Path) -> Vec<PathBuf> {
     out
 }
 
+struct TerminalGuard;
+
+impl TerminalGuard {
+    fn new() -> Result<Self> {
+        let orig_hook = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            let _ = disable_raw_mode();
+            let _ = execute!(io::stdout(), LeaveAlternateScreen);
+            orig_hook(info);
+        }));
+        enable_raw_mode()?;
+        execute!(io::stdout(), EnterAlternateScreen)?;
+        Ok(Self)
+    }
+}
+
+impl Drop for TerminalGuard {
+    fn drop(&mut self) {
+        let _ = disable_raw_mode();
+        let _ = execute!(io::stdout(), LeaveAlternateScreen);
+    }
+}
+
 pub fn run_tui(root_dir: PathBuf, template_dir: PathBuf) -> Result<()> {
-    enable_raw_mode()?;
-    let mut stdout = io::stdout();
-    execute!(stdout, EnterAlternateScreen)?;
-    let backend = CrosstermBackend::new(stdout);
+    let _guard = TerminalGuard::new()?;
+    let backend = CrosstermBackend::new(io::stdout());
     let mut terminal = Terminal::new(backend)?;
 
     let mut app = App::new(root_dir, template_dir)?;
@@ -930,8 +952,6 @@ pub fn run_tui(root_dir: PathBuf, template_dir: PathBuf) -> Result<()> {
         }
     }
 
-    disable_raw_mode()?;
-    execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
     terminal.show_cursor()?;
     Ok(())
 }
